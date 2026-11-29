@@ -1,0 +1,43 @@
+name: Build overlay
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            git
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-make
+
+      - name: Fetch Dear ImGui
+        run: git clone --depth 1 --branch v1.93.1 https://github.com/ocornut/imgui third_party/imgui
+
+      - name: Configure
+        run: cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DUSE_IMGUI=ON
+
+      - name: Build
+        run: mingw32-make -C build -j$(nproc)
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: UiOverlay-win64
+          path: build/UiOverlay.exe
+          if-no-files-found: error
